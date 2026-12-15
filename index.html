@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mis finanzas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1a0f1f;--ink:#fff;--mut:#bfb3cb;--rose:#ff8fa3;--dusk:#8f7aa8;--line:#3b2a44;--card:#241629}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 80px}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.pri{background:var(--rose);color:#1a0f1f;border-color:var(--rose);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header h1{font:500 18px/1.2 "Inter Tight",sans-serif;margin:0 0 14px;color:var(--mut)}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fig b{display:block;font:300 clamp(28px,6vw,48px)/1.05 "Inter Tight",sans-serif;letter-spacing:-.01em}
+.fig span{font-size:13px;color:var(--mut)}
+.fig.low b{color:var(--rose)}
+#chart{display:block;width:100%;height:clamp(200px,38vh,340px);margin:18px 0 6px}
+#status{font-size:14px;color:var(--mut);min-height:20px}
+@media(max-width:560px){.figs{grid-template-columns:1fr 1fr}.fig:first-child{grid-column:1/-1}}
+</style>
+<header>
+<h1>Mis finanzas · flujo de caja</h1>
+<div class="figs">
+<div class="fig"><b id="fNow">—</b><span>Saldo actual (Promerica + GyT)</span></div>
+<div class="fig low"><b id="fLow">—</b><span id="fLowD">Punto más bajo</span></div>
+<div class="fig"><b id="fEnd">—</b><span id="fEndD">Al final del calendario</span></div>
+</div>
+<svg id="chart" role="img" aria-label="Saldo proyectado por día"></svg>
+<p id="status"></p>
+</header>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 22px;align-items:center}
+.tools label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut);margin-left:auto;min-height:44px}
+.tools input[type=checkbox]{width:20px;height:20px;accent-color:var(--rose)}
+</style>
+<div class="tools">
+<button class="pri" id="bAdd">Agregar movimiento</button>
+<button id="bSaldo">Actualizar saldo real</button>
+<button id="bExt">Extender un mes</button>
+<button id="bExp">Exportar</button>
+<button id="bImp">Importar</button><input type="file" id="fImp" accept="application/json,.json" hidden>
+<label><input type="checkbox" id="showDone"> Mostrar pagados</label>
+</div>
+
+<style>
+.day{border-top:1px solid var(--line);padding:12px 0}
+.day.today{border-top:2px solid var(--rose)}
+.dh{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mut);margin-bottom:6px}
+.dh strong{color:var(--ink);font-weight:600}.dh strong::first-letter{text-transform:uppercase}
+.dh .neg{color:var(--rose)}
+.it{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:6px;min-height:44px}
+.it input{width:22px;height:22px;justify-self:center;accent-color:var(--rose)}
+.it button{all:unset;cursor:pointer;padding:8px 0;overflow-wrap:anywhere}
+.it button:focus-visible{outline:2px solid var(--rose)}
+.it .m{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+.it .m.in{color:#c8f2d6}
+.it.done{opacity:.5}.it.done button{text-decoration:line-through}
+.late{font-size:12px;color:var(--rose);margin-left:6px}
+.empty{color:var(--mut);padding:20px 0}
+</style>
+<section id="list"></section>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:#0009;display:none;place-items:center;padding:16px;z-index:9}
+.ov.on{display:grid}
+.dlg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(440px,100%)}
+.dlg h2{font:500 22px/1.2 "Inter Tight",sans-serif;margin:0 0 14px}
+.dlg label{display:block;font-size:14px;color:var(--mut);margin-bottom:12px}
+.dlg input,.dlg select{display:block;width:100%;margin-top:4px;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+.dlg .chk{display:flex;gap:10px;align-items:center}.dlg .chk input{width:22px;min-height:22px;margin:0;accent-color:var(--rose)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.row .sp{flex:1}
+.del{color:var(--rose)}
+.note{font-size:13px;color:var(--mut);margin:0 0 12px}
+</style>
+<div class="ov" id="ovMov"><form class="dlg" id="fMov">
+<h2 id="tMov">Movimiento</h2>
+<label>Fecha<input type="date" id="iF" required></label>
+<label>Concepto<input id="iC" required maxlength="120" autocomplete="off"></label>
+<label>Tipo<select id="iT"><option value="-1">Gasto</option><option value="1">Ingreso</option></select></label>
+<label>Monto (Q)<input type="number" id="iM" min="0" step="0.01" inputmode="decimal" required></label>
+<label class="chk"><input type="checkbox" id="iOk"> Ya está pagado / recibido</label>
+<div class="row"><button type="button" class="del" id="bDel">Borrar</button><span class="sp"></span><button type="button" id="bCan">Cancelar</button><button class="pri">Guardar</button></div>
+</form></div>
+
+<div class="ov" id="ovSal"><form class="dlg" id="fSal">
+<h2>Saldo real</h2>
+<p class="note">Suma lo que tienes hoy en Promerica y GyT. Lo que marques como pagado ya debe estar descontado de este saldo.</p>
+<label>Promerica (Q)<input type="number" id="iP" step="0.01" inputmode="decimal"></label>
+<label>GyT (Q)<input type="number" id="iG" step="0.01" inputmode="decimal"></label>
+<div class="row"><span class="sp"></span><button type="button" id="bCan2">Cancelar</button><button class="pri">Guardar</button></div>
+</form></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const Q=n=>(n<0?'-':'')+'Q'+Math.abs(Math.round(n)).toLocaleString('en-US');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>iso(new Date());
+const fD=new Intl.DateTimeFormat('es-GT',{weekday:'long',day:'numeric',month:'long'});
+const fS=new Intl.DateTimeFormat('es-GT',{day:'numeric',month:'short'});
+const uid=()=>'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+let db=null,movs=[],cfg=null,editId=null,busy=false;
+// Almacenamiento local (este navegador). Exporta e importa para pasar datos entre dispositivos.
+const KEY='finanzas-v1';
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{movs:{},cfg:null}}catch(e){return{movs:{},cfg:null}}};
+let store=load();const subs=[];
+const localDb={
+  doc(p){const[col,id]=p.split('/');return{
+    async set(d){if(col==='movs')store.movs[id]={...d};else store.cfg={...d};save()},
+    async update(d){if(col==='movs')store.movs[id]={...store.movs[id],...d};else store.cfg={...(store.cfg||{}),...d};save()},
+    async delete(){if(col==='movs')delete store.movs[id];save()}
+  }}
+};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){status('Este navegador no deja guardar datos.')}subs.forEach(f=>f())}
+
+const status=t=>{$('#status').textContent=t};
+
+function calc(){
+  const pend=movs.filter(m=>!m.ok).sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:(a.o||0)-(b.o||0));
+  let b=cfg?cfg.saldo:0;const bal={};const days={};
+  for(const m of pend){b+=m.m;bal[m.id]=b;days[m.f]=b}
+  return{pend,bal,days,end:b};
+}
+
+function render(){
+  if(!cfg){return}
+  const {pend,bal,days,end}=calc();
+  const t=today();
+  $('#fNow').textContent=Q(cfg.saldo);
+  let low=cfg.saldo,lowD=t;
+  for(const[d,v]of Object.entries(days)) if(v<low){low=v;lowD=d}
+  $('#fLow').textContent=Q(low);
+  $('#fLowD').textContent='Punto más bajo · '+(lowD===t?'hoy':fS.format(pd(lowD)));
+  $('#fEnd').textContent=Q(end);
+  const last=pend.length?pend[pend.length-1].f:t;
+  $('#fEndD').textContent='Al '+fS.format(pd(last))+' con todo pagado';
+  draw(days,low,lowD);
+  const show=$('#showDone').checked;
+  const list=movs.filter(m=>show||!m.ok).sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:(a.o||0)-(b.o||0));
+  if(!list.length){$('#list').innerHTML='<p class="empty">No hay movimientos pendientes. Agrega uno o extiende el calendario un mes.</p>';return}
+  const g={};for(const m of list)(g[m.f]=g[m.f]||[]).push(m);
+  $('#list').innerHTML=Object.keys(g).map(d=>{
+    const v=days[d];
+    return `<div class="day${d===t?' today':''}"><div class="dh"><strong>${esc(d===t?'Hoy, '+fD.format(pd(d)):fD.format(pd(d)))}</strong>${v!==undefined?`<span class="${v<2000?'neg':''}">Saldo ${esc(Q(v))}</span>`:''}</div>`+
+    g[d].map(m=>`<div class="it${m.ok?' done':''}"><input type="checkbox" data-ok="${esc(m.id)}" ${m.ok?'checked':''} aria-label="Marcar como pagado"><button data-ed="${esc(m.id)}">${esc(m.c)}${!m.ok&&m.f<t?'<span class="late">atrasado</span>':''}</button><span class="m${m.m>0?' in':''}">${m.m>0?'+':''}${esc(Q(m.m))}</span></div>`).join('')+'</div>';
+  }).join('');
+}
+
+function draw(days,low,lowD){
+  const svg=$('#chart');const W=svg.clientWidth||600,H=svg.clientHeight||260;
+  const t=today();
+  const pts=[[t,cfg.saldo],...Object.entries(days).filter(([d])=>d>=t)];
+  if(pts.length<2){svg.innerHTML='';return}
+  const t0=pd(pts[0][0]).getTime(),t1=pd(pts[pts.length-1][0]).getTime()||t0+1;
+  const vmax=Math.max(...pts.map(p=>p[1]),2000)*1.08,vmin=Math.min(0,...pts.map(p=>p[1]));
+  const pl=8,pr=8,pt=16,pb=26;
+  const x=d=>pl+(pd(d).getTime()-t0)/(t1-t0||1)*(W-pl-pr);
+  const y=v=>pt+(vmax-v)/(vmax-vmin)*(H-pt-pb);
+  let path=`M${x(pts[0][0])},${y(pts[0][1])}`;
+  for(let i=1;i<pts.length;i++)path+=`H${x(pts[i][0])}V${y(pts[i][1])}`;
+  const area=path+`V${y(vmin)}H${x(pts[0][0])}Z`;
+  const months=[];const s=pd(pts[0][0]);let m=new Date(s.getFullYear(),s.getMonth()+1,1);
+  while(m.getTime()<=t1){months.push(m);m=new Date(m.getFullYear(),m.getMonth()+1,1)}
+  const lx=x(lowD),ly=y(low);const anchor=lx>W*.7?'end':lx<W*.3?'start':'middle';
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=`<path d="${area}" fill="#8f7aa8" opacity=".22"/>
+  <line x1="${pl}" x2="${W-pr}" y1="${y(2000)}" y2="${y(2000)}" stroke="#8f7aa8" stroke-dasharray="4 5"/>
+  <text x="${W-pr}" y="${y(2000)-6}" text-anchor="end" fill="#bfb3cb" font-size="12">colchón Q2,000</text>
+  ${months.map(d=>`<line x1="${x(iso(d))}" x2="${x(iso(d))}" y1="${pt}" y2="${H-pb}" stroke="#3b2a44"/><text x="${x(iso(d))+4}" y="${H-8}" fill="#bfb3cb" font-size="12">${esc(fS.format(d))}</text>`).join('')}
+  <path d="${path}" fill="none" stroke="#fff" stroke-width="2"/>
+  <circle cx="${lx}" cy="${ly}" r="5" fill="#ff8fa3"/>
+  <text x="${lx}" y="${Math.min(ly+20,H-pb-4)}" text-anchor="${anchor}" fill="#ff8fa3" font-size="13" font-weight="600">${esc(Q(low))}</text>`;
+}
+let ro=new ResizeObserver(()=>cfg&&render());ro.observe($('#chart'));
+
+async function write(fn){
+  if(!db){status('No se puede guardar: la app no está conectada.');return false}
+  try{await fn();return true}catch(e){status('No se pudo guardar el cambio. Intenta otra vez.');return false}
+}
+
+function openMov(id){
+  editId=id;const m=id?movs.find(x=>x.id===id):null;
+  $('#tMov').textContent=m?'Editar movimiento':'Nuevo movimiento';
+  $('#iF').value=m?m.f:today();$('#iC').value=m?m.c:'';
+  $('#iT').value=m&&m.m>0?'1':'-1';$('#iM').value=m?Math.abs(m.m):'';
+  $('#iOk').checked=m?!!m.ok:false;$('#bDel').style.display=m?'':'none';
+  $('#ovMov').classList.add('on');$('#iC').focus();
+}
+const close=()=>{document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'))};
+
+async function setOk(m,ok){
+  if(!!m.ok===ok)return;
+  await write(async()=>{
+    await db.doc('movs/'+m.id).update({ok});
+    await db.doc('config/main').update({saldo:Math.round(((cfg?.saldo||0)+(ok?m.m:-m.m))*100)/100});
+  });
+}
+
+$('#fMov').addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;busy=true;
+  const amt=Math.abs(parseFloat($('#iM').value)||0)*Number($('#iT').value);
+  const d={f:$('#iF').value,c:$('#iC').value.trim(),m:amt,o:amt>0?0:5};
+  const ok=$('#iOk').checked;
+  const old=editId?movs.find(x=>x.id===editId):null;
+  await write(async()=>{
+    const id=editId||uid();
+    let delta=0;
+    if(old&&old.ok)delta-=old.m;
+    if(ok)delta+=amt;
+    await db.doc('movs/'+id).set({...d,ok});
+    if(delta)await db.doc('config/main').update({saldo:Math.round(((cfg?.saldo||0)+delta)*100)/100});
+  });
+  busy=false;close();
+});
+$('#bDel').addEventListener('click',async()=>{
+  const m=movs.find(x=>x.id===editId);if(!m)return;
+  await write(()=>db.doc('movs/'+m.id).delete());close();
+});
+$('#bCan').addEventListener('click',close);$('#bCan2').addEventListener('click',close);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+$('#bAdd').addEventListener('click',()=>openMov(null));
+$('#bSaldo').addEventListener('click',()=>{$('#iP').value=cfg?.promerica??'';$('#iG').value=cfg?.gyt??'';$('#ovSal').classList.add('on');$('#iP').focus()});
+$('#fSal').addEventListener('submit',async e=>{
+  e.preventDefault();const p=parseFloat($('#iP').value)||0,g=parseFloat($('#iG').value)||0;
+  await write(()=>db.doc('config/main').update({saldo:p+g,promerica:p,gyt:g,al:today()}));close();
+});
+$('#showDone').addEventListener('change',render);
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-ed]');if(b)openMov(b.dataset.ed)});
+$('#list').addEventListener('change',e=>{const c=e.target.closest('[data-ok]');if(c){const m=movs.find(x=>x.id===c.dataset.ok);if(m)setOk(m,c.checked)}});
+
+// Gastos fijos que se repiten al extender el calendario
+function fixed(d){
+  const out=[],day=d.getDate(),wd=d.getDay(),lastDay=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+  if(day===15)out.push(['Sueldo (quincena)',5000,0],['Luz, celular, Anthropic',-620,5],['Universidad: cuota mensual',-900,6]);
+  if(day===lastDay)out.push(['Sueldo (fin de mes)',5000,0],['Carro',-2000,6]);
+  if(day===1)out.push(['Agua',-90,5]);
+  if(day===20)out.push(['Gym',-215,5]);
+  if(wd===2&&(day<=7||(day>=15&&day<=21)))out.push(['Gasolina',-350,5]);
+  if(wd===0)out.push(['Domingo: comida de la semana + salida',-450,5]);
+  if(wd===3)out.push(['Salida miércoles',-70,5]);
+  if(wd===6)out.push(['Sábado',-100,5]);
+  return out;
+}
+$('#bExt').addEventListener('click',async()=>{
+  if(busy||!db)return;busy=true;
+  const lastS=movs.reduce((a,m)=>m.f>a?m.f:a,today());
+  const s=pd(lastS);s.setDate(s.getDate()+1);
+  const e=pd(lastS);e.setMonth(e.getMonth()+1);
+  const items=[];
+  for(const d=new Date(s);d<=e;d.setDate(d.getDate()+1))for(const[c,m,o]of fixed(d))items.push({f:iso(d),c,m,o,ok:false});
+  status(`Agregando ${items.length} movimientos hasta el ${fS.format(e)}…`);
+  let n=0;
+  for(const it of items){if(await write(()=>db.doc('movs/'+uid()).set(it)))n++;else break}
+  status(`Listo: se agregaron ${n} movimientos hasta el ${fS.format(e)}.`);busy=false;
+});
+
+db=localDb;
+function sync(){movs=Object.entries(store.movs).map(([id,d])=>({id,...d}));cfg=store.cfg;
+  if(!cfg){$('#list').innerHTML='<p class="empty">No hay datos todavía. Usa «Importar» con tu archivo de datos, o actualiza tu saldo real y agrega movimientos.</p>';return}
+  render()}
+subs.push(sync);sync();
+$('#bExp').addEventListener('click',()=>{const b=new Blob([JSON.stringify(store,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='finanzas-datos-'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)});
+$('#bImp').addEventListener('click',()=>$('#fImp').click());
+$('#fImp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d||typeof d.movs!=='object')throw 0;store={movs:d.movs,cfg:d.cfg||null};save();status('Datos importados.')}catch(err){status('Ese archivo no es un respaldo válido.')}e.target.value=''});
+}
+</script>
+</body>
+</html>
